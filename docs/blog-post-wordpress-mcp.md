@@ -22,6 +22,8 @@ If you love drafting ideas with an AI assistant but dread copying everything int
 
 Behind the scenes the server exposes curated tools such as `wordpress_create_post`, `wordpress_update_page`, and taxonomy listing helpers so agents can work safely within predefined boundaries.
 
+The server now also supports uploading media (images and files) via an MCP tool. You can upload an image from your local machine (or base64-encoded content) and optionally attach it to a post as the featured image.
+
 ## Getting started in under 10 minutes
 
 1. Clone the repo and install dependencies.
@@ -84,4 +86,4 @@ Pair this with any local MCP endpoint (outlined in `IDE_SETUP.md`) if you want v
 
 ## Try it today
 
-Grab the code, wire it into your MCP client, and reclaim the time you spend juggling WordPress tabs. Contributions are welcome—whether that’s docs, new tools, or integration recipes for your favorite agent stack.
+Grab the code on <a href="https://github.com/NemesisGuy/WordPress-MCP">GitHub</a>, wire it into your MCP client, and reclaim the time you spend juggling WordPress tabs. Contributions are welcome—whether that’s docs, new tools, or integration recipes for your favorite agent stack.

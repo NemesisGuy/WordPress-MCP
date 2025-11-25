@@ -153,6 +153,10 @@ const tools: Tool[] = [
                     items: { type: 'number' },
                     description: 'Array of tag IDs',
                 },
+                slug: {
+                    type: 'string',
+                    description: 'Custom post slug (URL-friendly name)',
+                },
             },
             required: ['id'],
         },
@@ -310,6 +314,55 @@ const tools: Tool[] = [
             properties: {},
         },
     },
+    {
+        name: 'wordpress_upload_media',
+        description: 'Upload an image or media file to WordPress',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                filename: { type: 'string', description: 'Filename for the upload' },
+                mimeType: { type: 'string', description: 'MIME type for the file (e.g., image/png)' },
+                fileBase64: { type: 'string', description: 'Base64-encoded file content' },
+                post: { type: 'number', description: 'Optional post ID to attach the media to' },
+            },
+            required: ['filename', 'mimeType', 'fileBase64'],
+        },
+    },
+    {
+        name: 'wordpress_get_media',
+        description: 'Get a specific media item by ID',
+        inputSchema: {
+            type: 'object',
+            properties: { id: { type: 'number', description: 'Media ID' } },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_list_media',
+        description: 'List media items',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                page: { type: 'number' },
+                per_page: { type: 'number' },
+                search: { type: 'string' },
+                author: { type: 'number' },
+                media_type: { type: 'string', enum: ['image', 'file', 'video', 'audio'] },
+            },
+        },
+    },
+    {
+        name: 'wordpress_delete_media',
+        description: 'Delete a media item',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number', description: 'Media ID' },
+                force: { type: 'boolean', description: 'Force deletion (bypass trash)' },
+            },
+            required: ['id'],
+        },
+    },
 ];
 
 // Create MCP server
@@ -445,6 +498,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     excerpt: args.excerpt as string | undefined,
                     categories: args.categories as number[] | undefined,
                     tags: args.tags as number[] | undefined,
+                    slug: args.slug as string | undefined,
                 });
                 return {
                     content: [
@@ -456,6 +510,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                                     title: post.title.rendered,
                                     link: post.link,
                                     status: post.status,
+                                    slug: post.slug,
                                 },
                                 null,
                                 2
@@ -567,6 +622,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     content: args.content as string | undefined,
                     status: args.status as any,
                     parent: args.parent as number | undefined,
+                    slug: args.slug as string | undefined,
                 });
                 return {
                     content: [
@@ -578,6 +634,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                                     title: page.title.rendered,
                                     link: page.link,
                                     status: page.status,
+                                    slug: page.slug,
                                 },
                                 null,
                                 2
@@ -640,6 +697,82 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                                 null,
                                 2
                             ),
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_upload_media': {
+                // fileBase64 is required by the schema
+                const filename = args.filename as string;
+                const mimeType = args.mimeType as string;
+                const fileBase64 = args.fileBase64 as string;
+                const postId = args.post as number | undefined;
+
+                const buffer = Buffer.from(fileBase64, 'base64');
+                const media = await wpClient.uploadMedia(buffer, filename, mimeType);
+
+                // Attach to a post if provided
+                if (postId) {
+                    await wpClient.updatePost({ id: postId, featured_media: media.id });
+                }
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(
+                                {
+                                    id: media.id,
+                                    link: media.link,
+                                    source_url: media.source_url,
+                                    post: media.post,
+                                },
+                                null,
+                                2
+                            ),
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_get_media': {
+                const media = await wpClient.getMedia(args.id as number);
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(media, null, 2),
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_list_media': {
+                const media = await wpClient.listMedia({
+                    page: args.page as number | undefined,
+                    per_page: args.per_page as number | undefined,
+                    search: args.search as string | undefined,
+                    author: args.author as number | undefined,
+                    media_type: args.media_type as any,
+                });
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(media, null, 2),
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_delete_media': {
+                const media = await wpClient.deleteMedia(args.id as number, args.force as boolean | undefined);
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: `Media ${media.id} deleted.`,
                         },
                     ],
                 };

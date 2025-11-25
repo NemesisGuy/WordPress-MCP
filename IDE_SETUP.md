@@ -135,16 +135,22 @@ Use natural language—your IDE will map the request to the correct tool:
 
 Tip: prefix requests with “WordPress:” when other MCP servers are active, so routing stays deterministic.
 
+
 ## 5. Tool reference
 
 | Tool | Typical use | Notes |
 | --- | --- | --- |
 | `wordpress_create_post` | Draft/publish blog posts | Supply `status: "draft"` while editing.
-| `wordpress_update_post` | Revise text, status, categories | Requires `id`.
+| `wordpress_update_post` | Revise text, status, categories, slug | Requires `id`. Use `slug` to set a custom URL.
 | `wordpress_list_posts` | Retrieve recents or search | Accepts pagination + search filters.
 | `wordpress_create_page` | Build marketing/landing pages | Supports hierarchical `parent` IDs.
+| `wordpress_update_page` | Revise text, status, parent, slug | Requires `id`. Use `slug` to set a custom URL.
 | `wordpress_list_categories` | Audit taxonomy tree | Great before reorganizing menus.
 | `wordpress_list_tags` | Spot redundant tags | Combine with IDE linting prompts.
+| `wordpress_upload_media` | Upload images and files to WordPress | Use `fileBase64`, `filename`, and `mimeType`; optional `post` attaches as `featured_media`.
+| `wordpress_get_media` | Inspect a specific media item | Provide `id` to fetch metadata and `source_url`.
+| `wordpress_list_media` | Browse or search uploaded media | Supports pagination and `media_type` filtering.
+| `wordpress_delete_media` | Remove media items | Provide `id` (and `force` to bypass trash). 
 
 For the full catalog and parameter breakdown, see the [Tool catalog](README.md#tool-catalog).
 

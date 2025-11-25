@@ -107,15 +107,19 @@ VS Code (and other IDEs with MCP support) can reference the repository directly.
 | `wordpress_create_post` | Draft or publish a post | `title`, `content` | `status`, `excerpt`, `categories`, `tags` |
 | `wordpress_get_post` | Fetch a specific post | `id` | — |
 | `wordpress_list_posts` | List posts with filters | — | `page`, `per_page`, `search`, `status`, `order`, `orderby` |
-| `wordpress_update_post` | Update an existing post | `id` | `title`, `content`, `status`, `excerpt`, `categories`, `tags` |
+| `wordpress_update_post` | Update an existing post | `id` | `title`, `content`, `status`, `excerpt`, `categories`, `tags`, `slug` |
 | `wordpress_delete_post` | Delete or trash a post | `id` | `force` |
 | `wordpress_create_page` | Draft/publish a page | `title`, `content` | `status`, `parent` |
 | `wordpress_get_page` | Fetch a page by ID | `id` | — |
 | `wordpress_list_pages` | Search or paginate pages | — | `page`, `per_page`, `search`, `status`, `parent` |
-| `wordpress_update_page` | Update a page | `id` | `title`, `content`, `status`, `parent` |
+| `wordpress_update_page` | Update a page | `id` | `title`, `content`, `status`, `parent`, `slug` |
 | `wordpress_delete_page` | Delete a page | `id` | `force` |
 | `wordpress_list_categories` | Inventory categories | — | — |
 | `wordpress_list_tags` | Inventory tags | — | — |
+| `wordpress_upload_media` | Upload media (images, video, files) | `filename`, `mimeType`, `fileBase64` | Optional `post` to attach as featured_media |
+| `wordpress_get_media` | Get a specific media item | `id` | — |
+| `wordpress_list_media` | List media with filters | — | `page`, `per_page`, `search`, `author`, `media_type` |
+| `wordpress_delete_media` | Delete media | `id` | `force` |
 
 ## Usage patterns
 
@@ -123,11 +127,15 @@ You can speak or type natural-language prompts once the server is registered wit
 
 - “Create a draft WordPress post titled ‘Hello World’ with content ‘This is my first post.’”
 - “Update WordPress post 123 and change its status to publish.”
+- “Update WordPress post 123 and set its slug to ‘hello-world-post’.”
+ - “Upload a PNG image and attach as the featured image to post 123.”
 - “List the five most recent WordPress posts.”
 - “Create a new WordPress page called ‘About Us’ that summarizes our company.”
+- “Update WordPress page 42 and set its slug to ‘about-us-company’.”
 - “List all WordPress categories and tags so I can clean up duplicates.”
 
 The included script `test-create-post.js` is another quick sanity check. After running `npm run build`, execute `node test-create-post.js` to create a draft titled “Second Test Post via MCP Server 🤖”.
+For upload testing, try `node test-upload-media.js path/to/image.png <postId>` to upload and (optionally) attach to a post as featured media.
 
 ## Development & testing
 
