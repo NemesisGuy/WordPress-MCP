@@ -8,6 +8,7 @@ import {
     Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import { WordPressClient } from './wordpress-client.js';
 import type { WordPressConfig } from './types.js';
 
@@ -69,7 +70,7 @@ const tools: Tool[] = [
     },
     {
         name: 'wordpress_get_post',
-        description: 'Get a WordPress post by ID',
+        description: "Retrieves the full data for a single WordPress post. ALWAYS use this tool after an update to verify that the changes (like new content or a featured image) were applied correctly. It's the primary way to confirm the successful completion of an operation.",
         inputSchema: {
             type: 'object',
             properties: {
@@ -118,7 +119,7 @@ const tools: Tool[] = [
     },
     {
         name: 'wordpress_update_post',
-        description: 'Update an existing WordPress post',
+        description: "Updates an existing WordPress post with new data (e.g., title, content, status). After using this tool, you should ALWAYS call `wordpress_get_post` with the same post ID to confirm that your changes were applied successfully.",
         inputSchema: {
             type: 'object',
             properties: {
@@ -177,6 +178,38 @@ const tools: Tool[] = [
                 },
             },
             required: ['id'],
+        },
+    },
+	{
+        name: 'wordpress_list_revisions',
+        description: 'Lists all available revisions for a specific post. This is useful for finding a previous version of a post to restore.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: {
+                    type: 'number',
+                    description: 'The ID of the post to get revisions for.',
+                },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_restore_revision',
+        description: 'Restores a specific revision of a WordPress post. This will replace the current content, title, and excerpt of the post with the content from the selected revision.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                postId: {
+                    type: 'number',
+                    description: 'The ID of the post to update.',
+                },
+                revisionId: {
+                    type: 'number',
+                    description: 'The ID of the revision to restore.',
+                },
+            },
+            required: ['postId', 'revisionId'],
         },
     },
     {
@@ -316,14 +349,15 @@ const tools: Tool[] = [
     },
     {
         name: 'wordpress_upload_media',
-        description: 'Upload an image or media file to WordPress',
+        description: "Uploads a media file (like an image or video) to the WordPress media library. This tool requires the file's content to be pre-read and provided as a Base64-encoded string. It can also associate the uploaded media with a post, for example, by setting it as the featured image.",
         inputSchema: {
             type: 'object',
             properties: {
-                filename: { type: 'string', description: 'Filename for the upload' },
-                mimeType: { type: 'string', description: 'MIME type for the file (e.g., image/png)' },
-                fileBase64: { type: 'string', description: 'Base64-encoded file content' },
-                post: { type: 'number', description: 'Optional post ID to attach the media to' },
+                filename: { type: 'string', description: 'The desired filename for the media file, including its extension (e.g., "nemesis-net-diagram.png").' },
+                mimeType: { type: 'string', description: 'The MIME type of the file, indicating its format (e.g., "image/png", "application/pdf").' },
+                fileBase64: { type: 'string', description: "The complete content of the file, encoded as a Base64 string. IMPORTANT: This must be the actual encoded data, not a file path. The agent is responsible for reading the file from disk and encoding it before calling this tool." },
+                post: { type: 'number', description: 'Optional ID of a post to attach this media to. If provided, the media will be associated with this post and can be set as its featured image.' },
+                insertToContent: { type: 'boolean', description: "If true and a `post` ID is provided, the uploaded image will be automatically inserted at the beginning of the post's main content area." },
             },
             required: ['filename', 'mimeType', 'fileBase64'],
         },
@@ -363,6 +397,303 @@ const tools: Tool[] = [
             required: ['id'],
         },
     },
+    {
+        name: 'wordpress_update_media',
+        description: "Updates the metadata for an existing media item in the WordPress library, such as its title, caption, description, and alt-text. This is useful for improving SEO and accessibility.",
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number', description: 'Media ID' },
+                title: { type: 'string' },
+                caption: { type: 'string' },
+                description: { type: 'string' },
+                alt_text: { type: 'string' },
+                post: { type: 'number', description: 'ID of the post to attach to' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_create_comment',
+        description: 'Create a new comment',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                post: { type: 'number', description: 'ID of the post to comment on' },
+                content: { type: 'string' },
+                author_name: { type: 'string' },
+                author_email: { type: 'string' },
+                parent: { type: 'number', description: 'Parent comment ID' },
+            },
+            required: ['post', 'content'],
+        },
+    },
+    {
+        name: 'wordpress_list_comments',
+        description: 'List comments',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                post: { type: 'array', items: { type: 'number' }, description: 'Limit to specific posts' },
+                page: { type: 'number' },
+                per_page: { type: 'number' },
+                status: { type: 'string' },
+            },
+        },
+    },
+    {
+        name: 'wordpress_get_comment',
+        description: 'Get a comment by ID',
+        inputSchema: {
+            type: 'object',
+            properties: { id: { type: 'number' } },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_update_comment',
+        description: 'Update a comment',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                content: { type: 'string' },
+                status: { type: 'string', enum: ['approved', 'hold', 'spam', 'trash'] },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_delete_comment',
+        description: 'Delete a comment',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                force: { type: 'boolean' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_list_users',
+        description: 'List users',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                context: { type: 'string' },
+                page: { type: 'number' },
+                per_page: { type: 'number' },
+                search: { type: 'string' },
+                roles: { type: 'array', items: { type: 'string' } },
+            },
+        },
+    },
+    {
+        name: 'wordpress_create_user',
+        description: 'Create a new user',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                username: { type: 'string' },
+                email: { type: 'string' },
+                password: { type: 'string' },
+                name: { type: 'string' },
+                first_name: { type: 'string' },
+                last_name: { type: 'string' },
+                roles: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['username', 'email', 'password'],
+        },
+    },
+    {
+        name: 'wordpress_get_user',
+        description: 'Get a user by ID',
+        inputSchema: {
+            type: 'object',
+            properties: { id: { type: 'number' } },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_update_user',
+        description: 'Update a user',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                email: { type: 'string' },
+                name: { type: 'string' },
+                first_name: { type: 'string' },
+                last_name: { type: 'string' },
+                roles: { type: 'array', items: { type: 'string' } },
+                password: { type: 'string' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_delete_user',
+        description: 'Delete a user',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                reassign: { type: 'number', description: 'ID of user to reassign posts to' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_create_category',
+        description: 'Create a category',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                name: { type: 'string' },
+                description: { type: 'string' },
+                slug: { type: 'string' },
+                parent: { type: 'number' },
+            },
+            required: ['name'],
+        },
+    },
+    {
+        name: 'wordpress_update_category',
+        description: 'Update a category',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                name: { type: 'string' },
+                description: { type: 'string' },
+                slug: { type: 'string' },
+                parent: { type: 'number' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_delete_category',
+        description: 'Delete a category',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                force: { type: 'boolean' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_create_tag',
+        description: 'Create a tag',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                name: { type: 'string' },
+                description: { type: 'string' },
+                slug: { type: 'string' },
+            },
+            required: ['name'],
+        },
+    },
+    {
+        name: 'wordpress_update_tag',
+        description: 'Update a tag',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                name: { type: 'string' },
+                description: { type: 'string' },
+                slug: { type: 'string' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_delete_tag',
+        description: 'Delete a tag',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'number' },
+                force: { type: 'boolean' },
+            },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'wordpress_create_custom_post',
+        description: 'Create a custom post type entry',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                type: { type: 'string', description: 'Post type slug (e.g., "book", "event")' },
+                title: { type: 'string' },
+                content: { type: 'string' },
+                status: { type: 'string' },
+                meta: { type: 'object' },
+            },
+            required: ['type', 'title', 'content'],
+        },
+    },
+    {
+        name: 'wordpress_list_custom_posts',
+        description: 'List custom post type entries',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                type: { type: 'string', description: 'Post type slug' },
+                page: { type: 'number' },
+                per_page: { type: 'number' },
+                search: { type: 'string' },
+            },
+            required: ['type'],
+        },
+    },
+    {
+        name: 'wordpress_get_custom_post',
+        description: 'Get a custom post type entry',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                type: { type: 'string' },
+                id: { type: 'number' },
+            },
+            required: ['type', 'id'],
+        },
+    },
+    {
+        name: 'wordpress_update_custom_post',
+        description: 'Update a custom post type entry',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                type: { type: 'string' },
+                id: { type: 'number' },
+                title: { type: 'string' },
+                content: { type: 'string' },
+                status: { type: 'string' },
+                meta: { type: 'object' },
+            },
+            required: ['type', 'id'],
+        },
+    },
+    {
+        name: 'wordpress_delete_custom_post',
+        description: 'Delete a custom post type entry',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                type: { type: 'string' },
+                id: { type: 'number' },
+                force: { type: 'boolean' },
+            },
+            required: ['type', 'id'],
+        },
+    },
 ];
 
 // Create MCP server
@@ -386,9 +717,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 });
 
 // Register tool call handler
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-
+// Centralized tool call handler — extracted so it can be invoked both by the server
+// request handler and programmatically via the exported `callTool` function.
+async function handleToolCall(name: string, args: any) {
     // Validate args exists
     if (!args) {
         return {
@@ -531,6 +862,43 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                             type: 'text',
                             text: `Post "${post.title.rendered}" (ID: ${post.id}) has been ${args.force ? 'permanently deleted' : 'moved to trash'
                                 }.`,
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_list_revisions': {
+                const revisions = await wpClient.listRevisions(args.id as number);
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(
+                                revisions.map((rev) => ({
+                                    id: rev.id,
+                                    date: rev.date,
+                                    author: rev.author,
+                                    title: rev.title.rendered,
+                                    excerpt: rev.excerpt.rendered,
+                                })),
+                                null,
+                                2
+                            ),
+                        },
+                    ],
+                };
+            }
+
+            case 'wordpress_restore_revision': {
+                const post = await wpClient.restoreRevision(
+                    args.postId as number,
+                    args.revisionId as number
+                );
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: `Post ${post.id} has been restored to revision ${args.revisionId}.`,
                         },
                     ],
                 };
@@ -703,37 +1071,86 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             }
 
             case 'wordpress_upload_media': {
-                // fileBase64 is required by the schema
-                const filename = args.filename as string;
-                const mimeType = args.mimeType as string;
-                const fileBase64 = args.fileBase64 as string;
-                const postId = args.post as number | undefined;
+                console.error('--- WordPress Upload Media ---');
+                try {
+                    const filename = args.filename as string;
+                    const mimeType = args.mimeType as string;
+                    let fileBase64 = args.fileBase64 as string;
+                    const postId = args.post as number | undefined;
+                    const insertToContent = args.insertToContent as boolean | undefined;
 
-                const buffer = Buffer.from(fileBase64, 'base64');
-                const media = await wpClient.uploadMedia(buffer, filename, mimeType);
+                    console.error(`Received filename: ${filename}`);
+                    console.error(`Received mimeType: ${mimeType}`);
+                    console.error(`Received post ID: ${postId}`);
+                    console.error(`Initial fileBase64 (first 50 chars): ${fileBase64.substring(0, 50)}`);
 
-                // Attach to a post if provided
-                if (postId) {
-                    await wpClient.updatePost({ id: postId, featured_media: media.id });
+                    // Check if the input looks like a file path
+                    if (fs.existsSync(fileBase64)) {
+                        console.error(`'${fileBase64}' exists on the filesystem. Assuming it's a path.`);
+                        try {
+                            const fileBuffer = fs.readFileSync(fileBase64);
+                            fileBase64 = fileBuffer.toString('base64');
+                            console.error(`Successfully read file and converted to Base64. New length: ${fileBase64.length}`);
+                        } catch (readError) {
+                            const errorMessage = readError instanceof Error ? readError.message : String(readError);
+                            console.error(`Error reading file at path '${fileBase64}': ${errorMessage}`);
+                            throw new Error(`Failed to read file from path: ${errorMessage}`);
+                        }
+                    } else {
+                        console.error(`'${fileBase64}' does not exist on the filesystem. Assuming it's a Base64 string.`);
+                    }
+
+                    const buffer = Buffer.from(fileBase64, 'base64');
+                    console.error(`Buffer created. Length: ${buffer.length}. Uploading to WordPress...`);
+
+                    const media = await wpClient.uploadMedia(buffer, filename, mimeType);
+                    console.error(`WordPress upload successful. Media ID: ${media.id}`);
+
+                    if (postId) {
+                        console.error(`Attaching media ${media.id} to post ${postId}...`);
+                        await wpClient.updatePost({ id: postId, featured_media: media.id });
+                        console.error(`Attached as featured media.`);
+
+                        if (insertToContent) {
+                            console.error(`Inserting media into content of post ${postId}...`);
+                            try {
+                                const post = await wpClient.getPost(postId);
+                                const existing = (post.content && ((post.content as any).raw || post.content.rendered)) || (post.content as any) || '';
+                                const alt = media.alt_text || (media.title && media.title.rendered) || '';
+                                const imgHtml = `<figure><img src="${media.source_url}" alt="${alt}"/></figure>\n\n`;
+                                await wpClient.updatePost({ id: postId, content: imgHtml + existing });
+                                console.error(`Successfully inserted media into post content.`);
+                            } catch (e) {
+                                const errorMessage = e instanceof Error ? e.message : String(e);
+                                console.error(`Failed to insert image into post content: ${errorMessage}`);
+                            }
+                        }
+                    }
+
+                    console.error('--- Upload Media Finished ---');
+                    return {
+                        content: [
+                            {
+                                type: 'text',
+                                text: JSON.stringify(
+                                    {
+                                        id: media.id,
+                                        link: media.link,
+                                        source_url: media.source_url,
+                                        post: media.post,
+                                    },
+                                    null,
+                                    2
+                                ),
+                            },
+                        ],
+                    };
+                } catch (toolError) {
+                    const errorMessage = toolError instanceof Error ? toolError.message : String(toolError);
+                    console.error(`!!! Top-level error in wordpress_upload_media: ${errorMessage}`);
+                    console.error('--- Upload Media Errored ---');
+                    throw toolError; // Re-throw to be caught by the main handler
                 }
-
-                return {
-                    content: [
-                        {
-                            type: 'text',
-                            text: JSON.stringify(
-                                {
-                                    id: media.id,
-                                    link: media.link,
-                                    source_url: media.source_url,
-                                    post: media.post,
-                                },
-                                null,
-                                2
-                            ),
-                        },
-                    ],
-                };
             }
 
             case 'wordpress_get_media': {
@@ -766,15 +1183,237 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 };
             }
 
-            case 'wordpress_delete_media': {
-                const media = await wpClient.deleteMedia(args.id as number, args.force as boolean | undefined);
+            case 'wordpress_update_media': {
+                const media = await wpClient.updateMedia({
+                    id: args.id as number,
+                    title: args.title as string | undefined,
+                    caption: args.caption as string | undefined,
+                    description: args.description as string | undefined,
+                    alt_text: args.alt_text as string | undefined,
+                    post: args.post as number | undefined,
+                });
                 return {
-                    content: [
-                        {
-                            type: 'text',
-                            text: `Media ${media.id} deleted.`,
-                        },
-                    ],
+                    content: [{ type: 'text', text: JSON.stringify(media, null, 2) }],
+                };
+            }
+
+            case 'wordpress_create_comment': {
+                const comment = await wpClient.createComment({
+                    post: args.post as number,
+                    content: args.content as string,
+                    author_name: args.author_name as string | undefined,
+                    author_email: args.author_email as string | undefined,
+                    parent: args.parent as number | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(comment, null, 2) }],
+                };
+            }
+
+            case 'wordpress_list_comments': {
+                const comments = await wpClient.listComments({
+                    post: args.post as number[] | undefined,
+                    page: args.page as number | undefined,
+                    per_page: args.per_page as number | undefined,
+                    status: args.status as string | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(comments, null, 2) }],
+                };
+            }
+
+            case 'wordpress_get_comment': {
+                const comment = await wpClient.getComment(args.id as number);
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(comment, null, 2) }],
+                };
+            }
+
+            case 'wordpress_update_comment': {
+                const comment = await wpClient.updateComment({
+                    id: args.id as number,
+                    content: args.content as string | undefined,
+                    status: args.status as any,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(comment, null, 2) }],
+                };
+            }
+
+            case 'wordpress_delete_comment': {
+                const comment = await wpClient.deleteComment(args.id as number, args.force as boolean | undefined);
+                return {
+                    content: [{ type: 'text', text: `Comment ${comment.id} deleted.` }],
+                };
+            }
+
+            case 'wordpress_list_users': {
+                const users = await wpClient.listUsers({
+                    page: args.page as number | undefined,
+                    per_page: args.per_page as number | undefined,
+                    search: args.search as string | undefined,
+                    roles: args.roles as string[] | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(users, null, 2) }],
+                };
+            }
+
+            case 'wordpress_create_user': {
+                const user = await wpClient.createUser({
+                    username: args.username as string,
+                    email: args.email as string,
+                    password: args.password as string,
+                    name: args.name as string | undefined,
+                    first_name: args.first_name as string | undefined,
+                    last_name: args.last_name as string | undefined,
+                    roles: args.roles as string[] | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(user, null, 2) }],
+                };
+            }
+
+            case 'wordpress_get_user': {
+                const user = await wpClient.getUser(args.id as number);
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(user, null, 2) }],
+                };
+            }
+
+            case 'wordpress_update_user': {
+                const user = await wpClient.updateUser({
+                    id: args.id as number,
+                    email: args.email as string | undefined,
+                    name: args.name as string | undefined,
+                    first_name: args.first_name as string | undefined,
+                    last_name: args.last_name as string | undefined,
+                    roles: args.roles as string[] | undefined,
+                    password: args.password as string | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(user, null, 2) }],
+                };
+            }
+
+            case 'wordpress_delete_user': {
+                const user = await wpClient.deleteUser(args.id as number, args.reassign as number | undefined);
+                return {
+                    content: [{ type: 'text', text: `User ${user.id} deleted.` }],
+                };
+            }
+
+            case 'wordpress_create_category': {
+                const category = await wpClient.createCategory({
+                    name: args.name as string,
+                    description: args.description as string | undefined,
+                    slug: args.slug as string | undefined,
+                    parent: args.parent as number | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(category, null, 2) }],
+                };
+            }
+
+            case 'wordpress_update_category': {
+                const category = await wpClient.updateCategory({
+                    id: args.id as number,
+                    name: args.name as string | undefined,
+                    description: args.description as string | undefined,
+                    slug: args.slug as string | undefined,
+                    parent: args.parent as number | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(category, null, 2) }],
+                };
+            }
+
+            case 'wordpress_delete_category': {
+                const category = await wpClient.deleteCategory(args.id as number, args.force as boolean | undefined);
+                return {
+                    content: [{ type: 'text', text: `Category ${category.id} deleted.` }],
+                };
+            }
+
+            case 'wordpress_create_tag': {
+                const tag = await wpClient.createTag({
+                    name: args.name as string,
+                    description: args.description as string | undefined,
+                    slug: args.slug as string | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(tag, null, 2) }],
+                };
+            }
+
+            case 'wordpress_update_tag': {
+                const tag = await wpClient.updateTag({
+                    id: args.id as number,
+                    name: args.name as string | undefined,
+                    description: args.description as string | undefined,
+                    slug: args.slug as string | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(tag, null, 2) }],
+                };
+            }
+
+            case 'wordpress_delete_tag': {
+                const tag = await wpClient.deleteTag(args.id as number, args.force as boolean | undefined);
+                return {
+                    content: [{ type: 'text', text: `Tag ${tag.id} deleted.` }],
+                };
+            }
+
+            case 'wordpress_create_custom_post': {
+                const post = await wpClient.createCustomPost({
+                    type: args.type as string,
+                    title: args.title as string,
+                    content: args.content as string,
+                    status: args.status as any,
+                    // meta: args.meta,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(post, null, 2) }],
+                };
+            }
+
+            case 'wordpress_list_custom_posts': {
+                const posts = await wpClient.listCustomPosts(args.type as string, {
+                    page: args.page as number | undefined,
+                    per_page: args.per_page as number | undefined,
+                    search: args.search as string | undefined,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(posts, null, 2) }],
+                };
+            }
+
+            case 'wordpress_get_custom_post': {
+                const post = await wpClient.getCustomPost(args.type as string, args.id as number);
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(post, null, 2) }],
+                };
+            }
+
+            case 'wordpress_update_custom_post': {
+                const post = await wpClient.updateCustomPost({
+                    type: args.type as string,
+                    id: args.id as number,
+                    title: args.title as string | undefined,
+                    content: args.content as string | undefined,
+                    status: args.status as any,
+                    // meta: args.meta,
+                });
+                return {
+                    content: [{ type: 'text', text: JSON.stringify(post, null, 2) }],
+                };
+            }
+
+            case 'wordpress_delete_custom_post': {
+                const post = await wpClient.deleteCustomPost(args.type as string, args.id as number, args.force as boolean | undefined);
+                return {
+                    content: [{ type: 'text', text: `Custom Post ${post.id} deleted.` }],
                 };
             }
 
@@ -793,6 +1432,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             isError: true,
         };
     }
+}
+
+// Programmatic tool caller — can be imported from the built JS and used in-process.
+export async function callTool(name: string, args: any) {
+    return handleToolCall(name, args);
+}
+
+// Wire the server request handler to the shared implementation
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
+    return handleToolCall(name, args);
 });
 
 // Start the server

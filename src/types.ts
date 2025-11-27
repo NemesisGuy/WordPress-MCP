@@ -201,6 +201,186 @@ export interface ListMediaParams {
 }
 
 /**
+ * Comments Types
+ */
+
+export interface WordPressComment {
+    id: number;
+    post: number;
+    parent: number;
+    author: number;
+    author_name: string;
+    author_url: string;
+    date: string;
+    date_gmt: string;
+    content: {
+        rendered: string;
+    };
+    link: string;
+    status: 'approved' | 'hold' | 'spam' | 'trash';
+    type: string;
+    author_avatar_urls: Record<string, string>;
+    meta: Record<string, any>;
+}
+
+export interface CreateCommentInput {
+    post: number;
+    content: string;
+    author?: number;
+    author_name?: string;
+    author_email?: string;
+    author_url?: string;
+    parent?: number;
+    date?: string;
+    status?: 'approved' | 'hold' | 'spam' | 'trash';
+    meta?: Record<string, any>;
+}
+
+export interface UpdateCommentInput extends Partial<CreateCommentInput> {
+    id: number;
+}
+
+export interface ListCommentsParams {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    after?: string;
+    author?: number[];
+    author_email?: string;
+    before?: string;
+    exclude?: number[];
+    include?: number[];
+    offset?: number;
+    order?: 'asc' | 'desc';
+    orderby?: 'date' | 'date_gmt' | 'id' | 'include' | 'post' | 'parent' | 'type';
+    parent?: number[];
+    post?: number[];
+    status?: string;
+    type?: string;
+}
+
+/**
+ * User Types
+ */
+
+export interface WordPressUser {
+    id: number;
+    username: string;
+    name: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    url: string;
+    description: string;
+    link: string;
+    locale: string;
+    nickname: string;
+    slug: string;
+    registered_date: string;
+    roles: string[];
+    capabilities: Record<string, boolean>;
+    extra_capabilities: Record<string, boolean>;
+    avatar_urls: Record<string, string>;
+    meta: Record<string, any>;
+}
+
+export interface CreateUserInput {
+    username: string;
+    name?: string;
+    first_name?: string;
+    last_name?: string;
+    email: string;
+    url?: string;
+    description?: string;
+    locale?: string;
+    nickname?: string;
+    slug?: string;
+    roles?: string[];
+    password: string;
+    meta?: Record<string, any>;
+}
+
+export interface UpdateUserInput extends Partial<Omit<CreateUserInput, 'username' | 'email' | 'password'>> {
+    id: number;
+    email?: string;
+    password?: string;
+}
+
+export interface ListUsersParams {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    exclude?: number[];
+    include?: number[];
+    offset?: number;
+    order?: 'asc' | 'desc';
+    orderby?: 'id' | 'include' | 'name' | 'registered_date' | 'slug' | 'include_slugs' | 'email' | 'url';
+    slug?: string[];
+    roles?: string[];
+    who?: 'authors';
+}
+
+/**
+ * Media Update Types
+ */
+
+export interface UpdateMediaInput {
+    id: number;
+    date?: string;
+    date_gmt?: string;
+    slug?: string;
+    status?: 'inherit' | 'publish' | 'draft';
+    title?: string;
+    author?: number;
+    comment_status?: 'open' | 'closed';
+    ping_status?: 'open' | 'closed';
+    meta?: Record<string, any>;
+    alt_text?: string;
+    caption?: string;
+    description?: string;
+    post?: number;
+}
+
+/**
+ * Taxonomy Types
+ */
+
+export interface CreateCategoryInput {
+    name: string;
+    description?: string;
+    slug?: string;
+    parent?: number;
+    meta?: Record<string, any>;
+}
+
+export interface UpdateCategoryInput extends Partial<CreateCategoryInput> {
+    id: number;
+}
+
+export interface CreateTagInput {
+    name: string;
+    description?: string;
+    slug?: string;
+    meta?: Record<string, any>;
+}
+
+export interface UpdateTagInput extends Partial<CreateTagInput> {
+    id: number;
+}
+
+/**
+ * Custom Post Types
+ */
+
+export interface CreateCustomPostInput extends CreatePostInput {
+    type: string; // The post type slug (e.g., 'product', 'event')
+}
+
+export interface UpdateCustomPostInput extends UpdatePostInput {
+    type: string;
+}
+
+/**
  * Configuration
  */
 
