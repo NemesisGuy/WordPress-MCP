@@ -349,17 +349,18 @@ const tools: Tool[] = [
     },
     {
         name: 'wordpress_upload_media',
-        description: "Uploads a media file (like an image or video) to the WordPress media library. This tool requires the file's content to be pre-read and provided as a Base64-encoded string. It can also associate the uploaded media with a post, for example, by setting it as the featured image.",
+        description: "Uploads a media file (like an image or video) to the WordPress media library. You can provide either a Base64-encoded string or a local file path and the server will handle encoding. It can also associate the uploaded media with a post, for example, by setting it as the featured image.",
         inputSchema: {
             type: 'object',
             properties: {
                 filename: { type: 'string', description: 'The desired filename for the media file, including its extension (e.g., "nemesis-net-diagram.png").' },
                 mimeType: { type: 'string', description: 'The MIME type of the file, indicating its format (e.g., "image/png", "application/pdf").' },
-                fileBase64: { type: 'string', description: "The complete content of the file, encoded as a Base64 string. IMPORTANT: This must be the actual encoded data, not a file path. The agent is responsible for reading the file from disk and encoding it before calling this tool." },
+                fileBase64: { type: 'string', description: "The complete content of the file, encoded as a Base64 string. If you cannot provide Base64, pass a local file path via filePath instead." },
+                filePath: { type: 'string', description: 'Local filesystem path to the file. The server will read and Base64-encode it for you.' },
                 post: { type: 'number', description: 'Optional ID of a post to attach this media to. If provided, the media will be associated with this post and can be set as its featured image.' },
                 insertToContent: { type: 'boolean', description: "If true and a `post` ID is provided, the uploaded image will be automatically inserted at the beginning of the post's main content area." },
             },
-            required: ['filename', 'mimeType', 'fileBase64'],
+            required: ['filename', 'mimeType'],
         },
     },
     {
@@ -1075,29 +1076,43 @@ async function handleToolCall(name: string, args: any) {
                 try {
                     const filename = args.filename as string;
                     const mimeType = args.mimeType as string;
-                    let fileBase64 = args.fileBase64 as string;
+                    const filePath = args.filePath as string | undefined;
+                    let fileBase64 = args.fileBase64 as string | undefined;
                     const postId = args.post as number | undefined;
                     const insertToContent = args.insertToContent as boolean | undefined;
 
                     console.error(`Received filename: ${filename}`);
                     console.error(`Received mimeType: ${mimeType}`);
                     console.error(`Received post ID: ${postId}`);
-                    console.error(`Initial fileBase64 (first 50 chars): ${fileBase64.substring(0, 50)}`);
+                    console.error(`Initial fileBase64 (first 50 chars): ${fileBase64 ? fileBase64.substring(0, 50) : '[none]'}`);
 
-                    // Check if the input looks like a file path
-                    if (fs.existsSync(fileBase64)) {
-                        console.error(`'${fileBase64}' exists on the filesystem. Assuming it's a path.`);
+                    // Prefer explicit filePath; otherwise, allow fileBase64 to be a path or raw base64
+                    if (filePath) {
+                        console.error(`filePath provided: ${filePath}. Reading from disk...`);
+                        try {
+                            const fileBuffer = fs.readFileSync(filePath);
+                            fileBase64 = fileBuffer.toString('base64');
+                            console.error(`Successfully read filePath and converted to Base64. Length: ${fileBase64.length}`);
+                        } catch (readError) {
+                            const errorMessage = readError instanceof Error ? readError.message : String(readError);
+                            console.error(`Error reading filePath '${filePath}': ${errorMessage}`);
+                            throw new Error(`Failed to read file from path: ${errorMessage}`);
+                        }
+                    } else if (fileBase64 && fs.existsSync(fileBase64)) {
+                        console.error(`'${fileBase64}' exists on the filesystem. Treating as path.`);
                         try {
                             const fileBuffer = fs.readFileSync(fileBase64);
                             fileBase64 = fileBuffer.toString('base64');
-                            console.error(`Successfully read file and converted to Base64. New length: ${fileBase64.length}`);
+                            console.error(`Successfully read file and converted to Base64. Length: ${fileBase64.length}`);
                         } catch (readError) {
                             const errorMessage = readError instanceof Error ? readError.message : String(readError);
                             console.error(`Error reading file at path '${fileBase64}': ${errorMessage}`);
                             throw new Error(`Failed to read file from path: ${errorMessage}`);
                         }
+                    } else if (!fileBase64) {
+                        throw new Error('You must provide either filePath or fileBase64.');
                     } else {
-                        console.error(`'${fileBase64}' does not exist on the filesystem. Assuming it's a Base64 string.`);
+                        console.error(`Using provided Base64 string.`);
                     }
 
                     const buffer = Buffer.from(fileBase64, 'base64');
