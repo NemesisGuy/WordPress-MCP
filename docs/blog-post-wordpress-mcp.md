@@ -22,11 +22,17 @@ If you love drafting ideas with an AI assistant but dread copying everything int
 
 Behind the scenes the server exposes curated tools such as `wordpress_create_post`, `wordpress_update_page`, and taxonomy listing helpers so agents can work safely within predefined boundaries.
 
-The server now also supports uploading media (images and files) via an MCP tool. You can upload an image from your local machine (or base64-encoded content) and optionally attach it to a post as the featured image.
+The server now also supports uploading media (images and files) via the `wordpress_upload_media` tool. To use it, an agent must first read a file from the local machine, encode it into a Base64 string, and then pass that string to the tool. This ensures a reliable and secure transfer. Once uploaded, the media can optionally be attached to a post as a featured image.
 
 ## Getting started in under 10 minutes
 
-1. Clone the repo and install dependencies.
+
+1. Clone the repo and install dependencies:
+   ```bash
+   git clone https://github.com/NemesisGuy/WordPress-MCP.git
+   cd WordPress-MCP
+   npm install
+   ```
 2. Copy `.env.example` to `.env`, then drop in your WordPress URL, username, and Application Password.
 3. Run `npm run build` followed by `node test-create-post.js` to confirm everything can talk to WordPress.
 4. Register the server with your MCP host. Example Claude Desktop snippet:

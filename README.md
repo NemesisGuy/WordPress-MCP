@@ -29,8 +29,9 @@ The WordPress MCP Server exposes curated REST actions as MCP tools so any compat
 
 ## Quick start
 
+
 ```bash
-git clone https://github.com/<you>/WordPress-MCP.git
+git clone https://github.com/NemesisGuy/WordPress-MCP.git
 cd WordPress-MCP
 npm install
 cp .env.example .env   # or `copy` on Windows
