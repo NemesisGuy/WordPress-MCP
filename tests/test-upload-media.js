@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
-import { WordPressClient } from './build/wordpress-client.js';
+import { WordPressClient } from '../build/wordpress-client.js';
 
 dotenv.config();
 

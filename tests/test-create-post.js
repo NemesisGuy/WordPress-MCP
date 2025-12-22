@@ -3,7 +3,7 @@
  * This demonstrates how the MCP tools work
  */
 
-import { WordPressClient } from './build/wordpress-client.js';
+import { WordPressClient } from '../build/wordpress-client.js';
 import dotenv from 'dotenv';
 
 // Load environment variables

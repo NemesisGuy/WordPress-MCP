@@ -26,3 +26,6 @@ Thumbs.db
 
 # Local ad-hoc fix scripts (keep out of repo)
 private-fixes/
+
+# Keep agent draft out of public repo
+docs/agent_wordpress_content_guide.md
