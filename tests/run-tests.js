@@ -23,9 +23,13 @@ console.log('✅ WordPress credentials found — running integration tests (thes
 
 const tests = [
   'tests/test-create-post.js',
-  'tests/test-upload-media.js',
   'tests/test-advanced-features.js'
 ];
+
+// Optionally run upload test if UPLOAD_FILE is provided
+if (process.env.UPLOAD_FILE) {
+  tests.push('tests/test-upload-media.js');
+}
 
 for (const t of tests) {
   if (!exists(t)) {
