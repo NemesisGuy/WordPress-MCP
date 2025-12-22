@@ -11,6 +11,7 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "start": "node build/index.js",
+    "test": "node tests/run-tests.js",
     "prepare": "npm run build"
   },
   "keywords": [
